@@ -501,9 +501,11 @@ h1 { font-size: 0.98rem; font-weight: 800; white-space: nowrap; overflow: hidden
 }
 
 .btn-link-bus-pill {
-  background: linear-gradient(135deg, #f59e0b, #ea580c);
-  color: #fff;
-  border: 1px solid rgba(253, 224, 71, 0.55);
+  -webkit-appearance: none;
+  appearance: none;
+  background: rgba(15, 23, 42, 0.88);
+  color: #7dd3fc;
+  border: 1px solid rgba(0, 242, 254, 0.45);
   border-radius: 999px;
   padding: 6px 12px;
   font-size: 0.78rem;
@@ -511,14 +513,28 @@ h1 { font-size: 0.98rem; font-weight: 800; white-space: nowrap; overflow: hidden
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.35);
+  box-shadow: 0 2px 10px rgba(0, 242, 254, 0.16);
 }
 .btn-link-bus-pill.active {
-  background: linear-gradient(135deg, #10b981, #059669);
-  border-color: rgba(110, 231, 183, 0.85);
-  box-shadow: 0 0 14px rgba(16, 185, 129, 0.5);
+  background: rgba(16, 185, 129, 0.24);
+  color: #6ee7b7;
+  border-color: rgba(110, 231, 183, 0.75);
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.35);
 }
 .btn-link-bus-pill:active { transform: scale(0.96); }
+
+.leaflet-control-zoom a {
+  background: rgba(9, 14, 26, 0.9) !important;
+  color: #7dd3fc !important;
+  border-color: rgba(0, 242, 254, 0.35) !important;
+}
+.leaflet-control-attribution {
+  background: rgba(9, 14, 26, 0.75) !important;
+  color: #94a3b8 !important;
+}
+.leaflet-control-attribution a {
+  color: #7dd3fc !important;
+}
 
 .gps-link-banner {
   display: flex;

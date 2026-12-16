@@ -512,12 +512,46 @@ function renderFollowSpotlight() {
   const bodyEl = document.getElementById('followBusBody');
   if (!card || !bodyEl) return;
 
-  if (!state.followTripKey) {
+  if (!state.followTripKey && !state.gpsLinkedMode) {
     card.style.display = 'none';
     return;
   }
 
-  const liveBus = state.activeBuses.find(b => b.tripKey === state.followTripKey) || state.followedBusLast;
+  const liveBus = state.followTripKey
+    ? (state.activeBuses.find(b => b.tripKey === state.followTripKey) || state.followedBusLast)
+    : null;
+
+  if (!liveBus && state.gpsLinkedMode) {
+    card.style.display = 'flex';
+    if (titleEl) titleEl.textContent = '🔗 Bus koppelen via GPS';
+    if (!state.userGps) {
+      bodyEl.innerHTML = `<div class="empty-msg">⏳ GPS-signaal ophalen om de bus waarin je zit te koppelen...</div>`;
+      return;
+    }
+    const nearestList = getNearbyBusCandidates(50000).slice(0, 4);
+    if (nearestList.length === 0) {
+      bodyEl.innerHTML = `<div class="empty-msg">Op dit moment rijden er geen live bussen in ${state.currentCity} om te koppelen.</div>`;
+      return;
+    }
+    const chipsHtml = nearestList
+      .map(c => `<button type="button" class="line-chip gps-switch-chip" data-trip="${c.bus.tripKey}">🎯 ${c.bus.operator} ${c.bus.line} ➔ ${c.bus.destination} (${formatDist(c.dist)})</button>`)
+      .join('');
+    bodyEl.innerHTML = `
+      <div class="gps-link-banner"><span class="pill-tag cyan">📍 GPS actief (±${state.userGps.acc} m) — tik op jouw bus:</span>${chipsHtml}</div>
+    `;
+    bodyEl.querySelectorAll('.gps-switch-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tk = btn.getAttribute('data-trip');
+        const target = state.activeBuses.find(b => b.tripKey === tk);
+        if (target) {
+          state.gpsLinkedManual = true;
+          toggleFollowBus(target.tripKey, target);
+        }
+      });
+    });
+    return;
+  }
+
   if (!liveBus) {
     card.style.display = 'none';
     return;
@@ -1137,8 +1171,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         state.gpsCityChecked = false;
         startGpsWatch(true);
         syncGpsLinkedBus();
+        renderFollowSpotlight();
+        document.getElementById('followBusCard')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       } else {
         if (state.followTripKey) toggleFollowBus(state.followTripKey);
+        else renderFollowSpotlight();
       }
     });
   }
