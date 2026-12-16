@@ -2,8 +2,8 @@
   "app_name": "OV in Nederland",
   "build": 1,
   "version": "1.0.0",
-  "git_hash": "40f2f57",
-  "timestamp": "2026-12-16T18:39:28.233966+00:00",
+  "git_hash": "8f00b22",
+  "timestamp": "2026-12-16T18:43:05.141373+00:00",
   "features": [
     "2-stage GitHub Actions CI/CD pipeline naar GitHub Pages.",
     "Donkere glassmorphism UI met afgeronde pil-badges en neon accenten.",

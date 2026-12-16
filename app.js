@@ -901,7 +901,8 @@ async function fetchLiveBusesOnly() {
           etaMin: getMinutesUntil(expectedIso || targetIso),
           tripStopStatus: status,
           journeyStopType: p.JourneyStopType || '',
-          userStopOrder: Number(p.UserStopOrderNumber || 0)
+          userStopOrder: Number(p.UserStopOrderNumber || 0),
+          productFormula: String(p.ProductFormulaType || '')
         };
 
         if (status === 'DRIVING' || status === 'ARRIVED' || status === 'CANCEL' || status === 'PLANNED') {
@@ -925,8 +926,9 @@ async function fetchLiveBusesOnly() {
 
       const currentStop = liveStops.find(s => s.sortMs >= nowMs - 2 * 60000) || liveStops[liveStops.length - 1];
       const hasRecentPass = passedStops.some(s => s.sortMs >= nowMs - 15 * 60000 && s.sortMs <= nowMs + 60000);
-      const isRegional = currentStop.line.length >= 3;
-      const aheadWindowMs = (isRegional ? 15 : 8) * 60000;
+      const lineNum = parseInt(currentStop.line, 10);
+      const isExpress = currentStop.line.length >= 3 || (!Number.isNaN(lineNum) && lineNum >= 30) || /snel|qliner|r-net|comfort|express|bravo/i.test(currentStop.productFormula || '');
+      const aheadWindowMs = (isExpress ? 15 : 8) * 60000;
       const isImminent = currentStop.sortMs >= nowMs - 2 * 60000 && currentStop.sortMs <= nowMs + aheadWindowMs;
       const isMidTrip = hasRecentPass && currentStop.sortMs >= nowMs - 2 * 60000 && currentStop.sortMs <= nowMs + 20 * 60000;
 
