@@ -500,6 +500,34 @@ h1 { font-size: 0.98rem; font-weight: 800; white-space: nowrap; overflow: hidden
   gap: 8px;
 }
 
+.btn-link-bus-pill {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  color: #fff;
+  border: 1px solid rgba(253, 224, 71, 0.55);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.35);
+}
+.btn-link-bus-pill.active {
+  background: linear-gradient(135deg, #10b981, #059669);
+  border-color: rgba(110, 231, 183, 0.85);
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.5);
+}
+.btn-link-bus-pill:active { transform: scale(0.96); }
+
+.gps-link-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
 .btn-station-pill {
   background: linear-gradient(135deg, #0ea5e9, #2563eb);
   color: #fff;

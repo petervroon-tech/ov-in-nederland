@@ -53,6 +53,9 @@ const state = {
   followTripKey: null,
   followNextTripKey: null,
   followedBusLast: null,
+  gpsLinkedMode: false,
+  gpsLinkedManual: false,
+  prevUserGps: null,
   stationMode: false,
   stationTarget: 'nearest',
   stationPasses: [],
@@ -206,10 +209,15 @@ async function detectCityFromGps(lat, lon) {
 
 function updateUserGpsPosition(pos, recenter = false) {
   const gpsPill = document.getElementById('gpsStatusPill');
+  if (state.userGps) {
+    const moved = haversineMeters(state.userGps.lat, state.userGps.lon, pos.coords.latitude, pos.coords.longitude);
+    if (moved >= 30) state.prevUserGps = { ...state.userGps };
+  }
   state.userGps = {
     lat: pos.coords.latitude,
     lon: pos.coords.longitude,
-    acc: Math.round(pos.coords.accuracy || 0)
+    acc: Math.round(pos.coords.accuracy || 0),
+    speedKmh: (pos.coords.speed !== null && pos.coords.speed >= 0) ? Math.round(pos.coords.speed * 3.6) : null
   };
   if (gpsPill) {
     gpsPill.className = 'pill-tag green';
@@ -228,8 +236,64 @@ function updateUserGpsPosition(pos, recenter = false) {
     if (recenter) state.map.setView([state.userGps.lat, state.userGps.lon], 14);
   }
   detectCityFromGps(state.userGps.lat, state.userGps.lon);
+  if (state.gpsLinkedMode) syncGpsLinkedBus();
   renderActiveBusesList();
   if (state.stationMode) renderStationLive();
+}
+
+function getMinBusRouteDistMeters(bus) {
+  if (!state.userGps) return Infinity;
+  let minD = (bus.lat && bus.lon)
+    ? haversineMeters(state.userGps.lat, state.userGps.lon, bus.lat, bus.lon)
+    : Infinity;
+  const stops = state.tripRoutes[bus.tripKey] || [];
+  for (const s of stops.slice(0, 3)) {
+    if (s.lat && s.lon) {
+      const d = haversineMeters(state.userGps.lat, state.userGps.lon, s.lat, s.lon);
+      if (d < minD) minD = d;
+    }
+  }
+  return minD;
+}
+
+function getNearbyBusCandidates(maxDistM = 900) {
+  if (!state.userGps || state.activeBuses.length === 0) return [];
+  return state.activeBuses
+    .map(b => ({ bus: b, dist: getMinBusRouteDistMeters(b) }))
+    .filter(x => x.dist <= maxDistM)
+    .sort((a, b) => a.dist - b.dist);
+}
+
+function syncGpsLinkedBus() {
+  if (!state.gpsLinkedMode || !state.userGps) return;
+  const candidates = getNearbyBusCandidates(1500);
+  if (candidates.length === 0) {
+    renderFollowSpotlight();
+    return;
+  }
+  if (state.gpsLinkedManual && state.followTripKey) {
+    const stillHere = state.activeBuses.some(b => b.tripKey === state.followTripKey);
+    if (stillHere) {
+      renderFollowSpotlight();
+      return;
+    }
+    state.gpsLinkedManual = false;
+  }
+  const best = candidates[0].bus;
+  if (state.followTripKey !== best.tripKey) {
+    state.followTripKey = best.tripKey;
+    state.followNextTripKey = best.nextTripKey || null;
+    state.followedBusLast = best;
+    if (state.map && best.lat && best.lon) {
+      state.map.fitBounds([
+        [state.userGps.lat, state.userGps.lon],
+        [best.lat, best.lon]
+      ], { padding: [45, 45], maxZoom: 15 });
+    }
+  }
+  renderFollowSpotlight();
+  renderActiveBusesList();
+  renderMapMarkers();
 }
 
 function startGpsWatch(recenter = false) {
@@ -491,7 +555,20 @@ function renderFollowSpotlight() {
       ? `<div class="follow-cell"><span class="follow-lbl">Lijnwissel</span><span class="follow-val"><span class="pill-tag cyan">🔄 Was Lijn ${liveBus.prevLine}</span></span></div>`
       : '');
 
+  let gpsLinkBanner = '';
+  if (state.gpsLinkedMode) {
+    const distM = state.userGps ? getMinBusRouteDistMeters(liveBus) : null;
+    const spdStr = (state.userGps && state.userGps.speedKmh !== null) ? ` · ${state.userGps.speedKmh} km/u` : '';
+    const distLabel = distM !== null && Number.isFinite(distM) ? ` (${formatDist(distM)}${spdStr})` : '';
+    const others = getNearbyBusCandidates(800).filter(c => c.bus.tripKey !== liveBus.tripKey).slice(0, 4);
+    const othersHtml = others.length > 0
+      ? others.map(c => `<button type="button" class="line-chip gps-switch-chip" data-trip="${c.bus.tripKey}">Wissel: ${c.bus.operator} ${c.bus.line} (${formatDist(c.dist)})</button>`).join('')
+      : '';
+    gpsLinkBanner = `<div class="gps-link-banner"><span class="pill-tag green">🔗 Gekoppeld met jouw GPS${distLabel}</span>${othersHtml}</div>`;
+  }
+
   bodyEl.innerHTML = `
+    ${gpsLinkBanner}
     <div class="follow-grid">
       <div class="follow-cell"><span class="follow-lbl">Status</span><span class="follow-val"><span class="pill-tag ${st.pillClass}">${st.label}</span></span></div>
       <div class="follow-cell"><span class="follow-lbl">Volgende halte</span><span class="follow-val">${liveBus.platform}</span></div>
@@ -501,6 +578,16 @@ function renderFollowSpotlight() {
     </div>
     ${timelineHtml}
   `;
+  bodyEl.querySelectorAll('.gps-switch-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tk = btn.getAttribute('data-trip');
+      const target = state.activeBuses.find(b => b.tripKey === tk);
+      if (target) {
+        state.gpsLinkedManual = true;
+        toggleFollowBus(target.tripKey, target);
+      }
+    });
+  });
 }
 
 function renderMapMarkers() {
@@ -907,6 +994,7 @@ async function fetchLiveBusesOnly() {
     }
 
     renderStationLive();
+    if (state.gpsLinkedMode) syncGpsLinkedBus();
     renderFollowSpotlight();
     renderOperatorFilters();
     renderLineFilters();
@@ -1039,6 +1127,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!document.hidden) fetchLiveBusesOnly();
   }, 10000);
 
+  const btnLinkMyBus = document.getElementById('btnLinkMyBus');
+  if (btnLinkMyBus) {
+    btnLinkMyBus.addEventListener('click', () => {
+      state.gpsLinkedMode = !state.gpsLinkedMode;
+      state.gpsLinkedManual = false;
+      btnLinkMyBus.classList.toggle('active', state.gpsLinkedMode);
+      if (state.gpsLinkedMode) {
+        state.gpsCityChecked = false;
+        startGpsWatch(true);
+        syncGpsLinkedBus();
+      } else {
+        if (state.followTripKey) toggleFollowBus(state.followTripKey);
+      }
+    });
+  }
+
   const btnStationMode = document.getElementById('btnStationMode');
   const btnStationSwitch = document.getElementById('btnStationSwitch');
   const btnCloseStation = document.getElementById('btnCloseStation');
@@ -1082,6 +1186,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
   document.getElementById('btnStopFollow').addEventListener('click', () => {
+    state.gpsLinkedMode = false;
+    state.gpsLinkedManual = false;
+    const btnLink = document.getElementById('btnLinkMyBus');
+    if (btnLink) btnLink.classList.remove('active');
     if (state.followTripKey) toggleFollowBus(state.followTripKey);
   });
 
