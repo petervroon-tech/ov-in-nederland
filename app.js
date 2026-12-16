@@ -815,6 +815,10 @@ async function fetchWithConcurrency(urls, limit = 6) {
     while (idx < urls.length) {
       const cur = idx++;
       const res = await fetch(urls[cur], { cache: 'no-store' });
+      if (res.status === 404) {
+        results[cur] = {};
+        continue;
+      }
       if (!res.ok) throw new Error('OVapi fout');
       results[cur] = await res.json();
     }
@@ -921,7 +925,9 @@ async function fetchLiveBusesOnly() {
 
       const currentStop = liveStops.find(s => s.sortMs >= nowMs - 2 * 60000) || liveStops[liveStops.length - 1];
       const hasRecentPass = passedStops.some(s => s.sortMs >= nowMs - 15 * 60000 && s.sortMs <= nowMs + 60000);
-      const isImminent = currentStop.sortMs >= nowMs - 2 * 60000 && currentStop.sortMs <= nowMs + 8 * 60000;
+      const isRegional = currentStop.line.length >= 3;
+      const aheadWindowMs = (isRegional ? 15 : 8) * 60000;
+      const isImminent = currentStop.sortMs >= nowMs - 2 * 60000 && currentStop.sortMs <= nowMs + aheadWindowMs;
       const isMidTrip = hasRecentPass && currentStop.sortMs >= nowMs - 2 * 60000 && currentStop.sortMs <= nowMs + 20 * 60000;
 
       tripEntries.push({
