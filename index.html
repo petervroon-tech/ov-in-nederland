@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>OV in Nederland — Live Bussen &amp; Alle Maatschappijen</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="./style.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="badge">OV NEDERLAND</span>
+      <h1>OV in Nederland</h1>
+    </div>
+    <div class="topbar-actions">
+      <button id="btnOpenHelp" class="btn-pill" type="button">💡 Info</button>
+      <button id="btnRefreshApp" class="version-pill" type="button" title="Tik om nieuwste versie te laden">
+        <span id="versionBadge" class="version-pill-text">v1.0.0 (#1)</span> 🔄
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 1. HET LIVE SCHERM BOVENAAN (ALTIJD ZICHTBAAR) -->
+    <section class="glass-card map-card">
+      <div class="city-picker-bar">
+        <div class="city-search-wrap">
+          <input
+            id="citySearchInput"
+            class="city-search-input"
+            type="search"
+            autocomplete="off"
+            placeholder="🔍 Kies stad/dorp (2.797 plaatsen in NL)..."
+            aria-label="Zoek stad of dorp in Nederland"
+          />
+          <div id="citySuggestions" class="city-suggestions" style="display:none;"></div>
+        </div>
+        <div class="city-quick-chips">
+          <button type="button" class="line-chip city-quick" data-city="Apeldoorn">Apeldoorn</button>
+          <button type="button" class="line-chip city-quick" data-city="Amsterdam">Amsterdam</button>
+          <button type="button" class="line-chip city-quick" data-city="Rotterdam">Rotterdam</button>
+          <button type="button" class="line-chip city-quick" data-city="Utrecht">Utrecht</button>
+          <button type="button" class="line-chip city-quick" data-city="'s-Gravenhage">Den Haag</button>
+          <button type="button" class="line-chip city-quick" data-city="Eindhoven">Eindhoven</button>
+          <button type="button" class="line-chip city-quick" data-city="Groningen">Groningen</button>
+        </div>
+      </div>
+
+      <div class="board-head">
+        <div class="map-title-wrap">
+          <h3 id="cityTitleHeading">🛰️ Live Bussen in Apeldoorn</h3>
+          <span id="liveBusesPill" class="pill-tag cyan">⏳ Scannen...</span>
+        </div>
+        <div class="layer-btns">
+          <button id="btnStationMode" class="btn-station-pill" type="button">🚏 Bij Bushalte (GPS)</button>
+          <button id="btnUseGps" class="btn-primary-pill" type="button">📍 Mijn GPS</button>
+          <button id="btnLayerPdok" class="line-chip active" type="button">PDOK 25cm</button>
+          <button id="btnLayerEsri" class="line-chip" type="button">Esri</button>
+        </div>
+      </div>
+
+      <div id="nlMap" class="map-box"></div>
+
+      <div class="legend-bar">
+        <span id="gpsStatusPill" class="pill-tag muted">📍 GPS uit</span>
+        <span id="clockDisp" class="mono-clock">00:00:00</span>
+        <span class="legend-item"><i class="dot dot-green"></i> Op tijd</span>
+        <span class="legend-item"><i class="dot dot-cyan"></i> Te vroeg</span>
+        <span class="legend-item"><i class="dot dot-orange"></i> Te laat (&lt;5m)</span>
+        <span class="legend-item"><i class="dot dot-red"></i> Te laat (5m+)</span>
+      </div>
+    </section>
+
+    <!-- 2. BIJ BUSHALTE / BUSSTATION (GPS + EXACTE STATUS & WAAR IS MIJN BUS) -->
+    <section id="stationLiveCard" class="glass-card station-card" style="display:none;">
+      <div class="board-head">
+        <div class="map-title-wrap">
+          <h3 id="stationLiveTitle">🚏 Mijn Bushalte Live</h3>
+          <span id="stationStopBadge" class="pill-tag cyan">GPS halte zoeken...</span>
+        </div>
+        <div class="head-actions">
+          <button id="btnStationSwitch" class="btn-pill" type="button">🚉 Centraal / Station</button>
+          <button id="btnCloseStation" class="btn-close" type="button" aria-label="Sluiten">✕</button>
+        </div>
+      </div>
+      <div id="stationLiveBody" class="departures-list">
+        <div class="empty-msg">Haltegegevens laden...</div>
+      </div>
+    </section>
+
+    <!-- 3. GEVOLGDE BUS SPOTLIGHT -->
+    <section id="followBusCard" class="glass-card follow-card" style="display:none;">
+      <div class="board-head">
+        <h3 id="followBusTitle">🛰️ Gevolgde Bus</h3>
+        <button id="btnStopFollow" class="btn-stop-follow" type="button">✕ Stop volgen</button>
+      </div>
+      <div id="followBusBody" class="follow-body"></div>
+    </section>
+
+    <!-- 4. ALLE LIJNEN, MAATSCHAPPIJEN & BUSSEN ONDER 1 KNOP -->
+    <section class="glass-card buses-top-card">
+      <button id="btnToggleBusesPanel" class="buses-main-toggle" type="button" aria-expanded="false" aria-controls="busesDataPanel">
+        <span class="buses-toggle-left">
+          <span class="buses-toggle-title">🚌 Alle Lijnen, Vervoerders &amp; Live Bussen</span>
+        </span>
+        <span class="buses-toggle-right">
+          <span id="activeBusesCountPill" class="pill-tag muted">0 live</span>
+          <span id="busesToggleChevron" class="toggle-chevron">▸</span>
+        </span>
+      </button>
+
+      <div id="busesDataPanel" class="buses-data-panel collapsed">
+        <div class="buses-tools-row">
+          <button id="btnRefreshNow" class="btn-pill" type="button">🔄 Ververs</button>
+        </div>
+
+        <div id="operatorsFilterRow" class="lines-filter-row"></div>
+        <div id="linesFilterRow" class="lines-filter-row"></div>
+
+        <div id="activeBusesList" class="departures-list">
+          <div class="empty-msg">Live OVapi-scan wordt gestart...</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Help & Info Modal (AGENTS.md §2) -->
+  <div id="helpModal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2 id="helpTitle">💡 OV in Nederland — Info &amp; Versie</h2>
+          <div class="modal-badges">
+            <span id="helpVersionBadge" class="pill-tag cyan">v1.0.0 Build 1</span>
+            <span class="pill-tag green">✓ Altijd Actueel</span>
+          </div>
+        </div>
+        <button id="btnCloseHelp" class="btn-close" type="button" aria-label="Sluiten">✕</button>
+      </div>
+      <div class="modal-body">
+        <p><strong>Heel Nederland &amp; Alle Busmaatschappijen:</strong> Bevat alle <strong>2.797 steden en dorpen</strong> en ruim <strong>53.800 bushaltes</strong> uit het officiële Nederlandse Centraal Haltebestand (CHB), met realtime live data van alle Nederlandse busvervoerders (RRReis/EBS, Arriva, Connexxion, Transdev, Qbuzz, Keolis, GVB, RET, HTM, U-OV, Bravo, enz.) via OVapi.</p>
+        <p><strong>Alleen Nu Rijdende Bussen &amp; Lijnwissels:</strong> Toont uitsluitend bussen die op dit moment echt rijden (onderweg of binnen 8 min bij een halte), inclusief lijnwissels tijdens de rit (zoals <code>3 → 4</code>) en exacte status via <strong>🚏 Bij Bushalte (GPS)</strong>.</p>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "app_name": "OV in Nederland",
+  "build": 1,
+  "version": "1.0.0",
+  "git_hash": "online",
+  "timestamp": "2026-12-16T15:01:23.127345+00:00",
+  "features": [
+    "2-stage GitHub Actions CI/CD pipeline naar GitHub Pages.",
+    "Donkere glassmorphism UI met afgeronde pil-badges en neon accenten.",
+    "Mobile-first touch respons, safe-area insets en vloeiende scroll.",
+    "Ingebouwde Help/Info-modal met actuele versie en ✓ Altijd Actueel badge."
+  ]
+}
